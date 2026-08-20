@@ -90,8 +90,9 @@ textarea,input{font-family:inherit}
 .nube span{font-family:var(--display);line-height:1.1;animation:sube .35s ease both}
 .nube-centro{height:100%;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:6px 0}
 .nube-lider{text-align:center;padding:6px 0}
-.nube-lider span{display:block;font-family:var(--display);font-weight:800;letter-spacing:-.03em;
-  font-size:clamp(46px,8.5vw,124px);line-height:1;color:var(--senal);animation:sube .4s ease both}
+.lideres{display:flex;flex-wrap:wrap;gap:6px 34px;justify-content:center;align-items:baseline}
+.lideres span{display:block;font-family:var(--display);font-weight:800;letter-spacing:-.03em;
+  line-height:1;color:var(--senal);animation:sube .4s ease both}
 .nube-cnt{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;
   color:var(--tenue);margin-top:8px}
 .seg{display:grid;place-items:center;font-family:var(--mono);font-size:12.5px;font-weight:600;
@@ -121,7 +122,43 @@ textarea,input{font-family:inherit}
 .leyenda{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:16px}
 .leyenda span{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--tenue)}
 .leyenda i{width:12px;height:12px;border-radius:3px;display:block}
-.pulso{animation:pulso 2.2s ease-in-out infinite}
+/* ── Resumen ── */
+.res{max-width:1080px;margin:0 auto;padding:34px 26px 60px}
+.res-cab{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;
+  flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid var(--borde)}
+.res-cab h1{font-family:var(--display);font-weight:800;font-size:clamp(26px,3.4vw,42px);
+  letter-spacing:-.025em;margin:6px 0 0;max-width:20ch;line-height:1.05}
+.res-meta{display:flex;gap:26px;flex-wrap:wrap}
+.res-meta div{text-align:right}
+.res-meta b{display:block;font-family:var(--display);font-weight:800;font-size:30px;line-height:1}
+.bloque{padding:30px 0;border-bottom:1px solid var(--borde);break-inside:avoid}
+.bloque h2{font-family:var(--display);font-weight:800;font-size:21px;line-height:1.25;
+  margin:10px 0 20px;max-width:44ch}
+.podio{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+.podio div{background:var(--sup);border-radius:12px;padding:18px;text-align:center;
+  box-shadow:inset 0 0 0 1px var(--borde)}
+.podio .pos{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--tenue)}
+.podio .pal{font-family:var(--display);font-weight:800;font-size:clamp(20px,2.6vw,34px);
+  line-height:1.1;margin:8px 0 6px;word-break:break-word}
+.podio .n{font-family:var(--mono);font-size:13px;color:var(--senal)}
+.podio div:first-child .pal{color:var(--senal)}
+.otras{font-size:14px;color:var(--tenue);line-height:1.7}
+.otras b{color:var(--tinta);font-weight:500}
+.mini{display:grid;gap:11px}
+.mini-fila .fila-cab{margin-bottom:4px}
+.destacado{color:var(--senal)}
+.mensajes{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:11px;margin-top:14px}
+.no-print{}
+@media print{
+  :root{--fondo:#fff;--sup:#fff;--sup2:#E8EAEF;--borde:#C7CEDB;--tinta:#0E1626;
+    --tenue:#5A6679;--senal:#8A6200;--aire:#3350C4}
+  body{background:#fff}
+  .no-print{display:none !important}
+  .res{padding:0;max-width:100%}
+  .bloque{padding:18px 0}
+  .podio div,.tarjeta{box-shadow:none;border:1px solid var(--borde)}
+  .seg{color:#fff}
+}
 @keyframes pulso{0%,100%{opacity:.35}50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
 @media (max-width:700px){.escena-cuerpo{padding:22px 18px 12px}}
@@ -173,6 +210,7 @@ const PREGUNTAS = [
     tipo: "semaforo",
     texto: "Situación del sector agropecuario pampeano: ¿cómo creen que está hoy el sector?",
     ayuda: "Marque un color para cada aspecto.",
+    resumenPor: "Débil",   // en el resumen ordena de más débil a menos
     escala: [
       { valor: "Bien",       color: "var(--verde)" },
       { valor: "Intermedio", color: "var(--amarillo)" },
@@ -192,6 +230,7 @@ const PREGUNTAS = [
     tipo: "semaforo",
     texto: "¿Qué acciones debería priorizar la Provincia para acompañar a las empresas agropecuarias?",
     ayuda: "Prácticas regenerativas, certificaciones o mercados de carbono. Asigne una prioridad a cada acción.",
+    resumenPor: "Alta",    // en el resumen ordena de mayor a menor prioridad
     escala: [
       { valor: "Alta",  color: "var(--verde)" },
       { valor: "Media", color: "var(--amarillo)" },
@@ -513,12 +552,17 @@ function pintarResultados(q) {
     const pal = contarPalabras(f.map(r => r.valor));
     if (!pal.length) return "";
     const tope = pal[0][1];
-    const [lider, nLider] = pal[0];
 
-    // el resto se reparte arriba y abajo, con las más votadas cerca del centro
+    // todas las que empatan en el primer puesto van al centro, del mismo tamaño
+    const lideres = pal.filter(([, n]) => n === tope);
+    const resto = pal.slice(lideres.length);
+
     const arriba = [], abajo = [];
-    pal.slice(1).forEach((p, i) => (i % 2 ? abajo : arriba).push(p));
+    resto.forEach((p, i) => (i % 2 ? abajo : arriba).push(p));
     arriba.reverse();
+
+    const vw = lideres.length === 1 ? 8.5 : lideres.length === 2 ? 6 : lideres.length === 3 ? 4.6 : 3.6;
+    const px = lideres.length === 1 ? [46, 124] : lideres.length === 2 ? [36, 88] : [28, 66];
 
     const chico = ([w, n]) => {
       const k = Math.sqrt(n / tope);
@@ -530,8 +574,9 @@ function pintarResultados(q) {
     return `<div class="nube-centro">
       <div class="nube">${arriba.map(chico).join("")}</div>
       <div class="nube-lider">
-        <span>${esc(lider)}</span>
-        <div class="nube-cnt">${nLider} ${nLider === 1 ? "mención" : "menciones"}</div>
+        <div class="lideres">${lideres.map(([w]) =>
+          `<span style="font-size:clamp(${px[0]}px,${vw}vw,${px[1]}px)">${esc(w)}</span>`).join("")}</div>
+        <div class="nube-cnt">${tope} ${tope === 1 ? "mención" : "menciones"}${lideres.length > 1 ? " · empate" : ""}</div>
       </div>
       <div class="nube">${abajo.map(chico).join("")}</div>
     </div>`;
@@ -594,6 +639,7 @@ function pintarPresentador() {
           <button class="btn ${mostrar ? "btn-f" : ""}" id="verRes" ${estado.pregunta_activa ? "" : "disabled"}>
             ${mostrar ? "Ocultar resultados" : "Mostrar resultados"}</button>
           <button class="btn btn-f" id="csv" ${filas.length ? "" : "disabled"}>Descargar CSV (${filas.length})</button>
+          <button class="btn btn-f" id="resumen">Resumen</button>
           <div style="flex:1"></div>
           <button class="btn btn-r" id="nueva">Nueva sesión</button>
         </div>
@@ -610,6 +656,7 @@ function pintarPresentador() {
   };
   $("#verRes").onclick = () => { mostrar = !mostrar; pintarPresentador(); };
   $("#csv").onclick = descargarCSV;
+  $("#resumen").onclick = () => window.open(location.pathname + "#resumen", "_blank");
   $("#nueva").onclick = async () => {
     if (!confirm("Se inicia una sesión nueva y la pantalla queda en blanco.\n\n¿Ya descargaste el CSV de esta sesión?")) return;
     const cod = "S" + new Date().toISOString().slice(2, 16).replace(/[-:T]/g, "");
@@ -663,8 +710,136 @@ function pedirClave() {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   7. Ciclos y arranque
+   7. Página de resumen
    ═══════════════════════════════════════════════════════════════ */
+
+function barraSimple(pct, color, destacar) {
+  return `<div class="pista"><div class="relleno${destacar ? " lider" : ""}"
+    style="width:${pct}%${color ? ";background:" + color : ""}"></div></div>`;
+}
+
+function bloqueResumen(q, i) {
+  const f = filas.filter(r => r.pregunta === q.id);
+  const personas = new Set(f.map(r => r.participante)).size;
+  const cab = `<div class="etiqueta">Pregunta ${i + 1} · ${personas} ${personas === 1 ? "respuesta" : "respuestas"}</div>
+    <h2>${esc(q.titulo || q.texto)}</h2>`;
+
+  if (!personas) return `<div class="bloque">${cab}<p class="otras">Sin respuestas.</p></div>`;
+
+  if (q.tipo === "nube") {
+    const pal = contarPalabras(f.map(r => r.valor));
+    const top = pal.slice(0, 3);
+    const resto = pal.slice(3, 18);
+    return `<div class="bloque">${cab}
+      <div class="podio">${top.map(([w, n], k) => `
+        <div><div class="pos">${k + 1}°</div>
+          <div class="pal">${esc(w)}</div>
+          <div class="n">${n} ${n === 1 ? "mención" : "menciones"}</div></div>`).join("")}</div>
+      ${resto.length ? `<p class="otras">También mencionadas: ${resto.map(([w, n]) =>
+        `<b>${esc(w)}</b> (${n})`).join(" · ")}</p>` : ""}</div>`;
+  }
+
+  if (q.tipo === "opcion") {
+    const conteo = q.opciones.map(o => ({ o, n: f.filter(r => r.valor === o.letra).length }))
+      .sort((a, b) => b.n - a.n);
+    const tope = conteo[0].n || 1;
+    return `<div class="bloque">${cab}<div class="mini">${conteo.map(({ o, n }, k) => `
+      <div class="mini-fila">
+        <div class="fila-cab">
+          <span class="fila-txt" style="font-size:15px${k === 0 ? ";color:var(--senal)" : ""}">
+            <b style="font-family:var(--mono)">${o.letra}</b> · ${esc(o.texto)}</span>
+          <span class="fila-num">${Math.round(n / personas * 100)}%</span></div>
+        ${barraSimple(n / tope * 100, null, k === 0 && n > 0)}
+      </div>`).join("")}</div></div>`;
+  }
+
+  if (q.tipo === "semaforo") {
+    const criterio = q.resumenPor || q.escala[0].valor;
+    const color = (q.escala.find(e => e.valor === criterio) || q.escala[0]).color;
+    const items = q.items.map(it => {
+      const g = f.filter(r => r.item === it.id);
+      const t = g.length || 1;
+      const segs = q.escala.map(e => {
+        const n = g.filter(r => r.valor === e.valor).length;
+        return { n, pct: n / t * 100, color: e.color, valor: e.valor };
+      });
+      const foco = segs.find(s => s.valor === criterio);
+      return { it, segs, foco: foco ? foco.pct : 0 };
+    }).sort((a, b) => b.foco - a.foco);
+
+    return `<div class="bloque">${cab}
+      <div class="leyenda">${q.escala.map(e =>
+        `<span><i style="background:${e.color}"></i>${esc(e.valor)}</span>`).join("")}
+        <span style="margin-left:auto;color:${color}">ordenado por “${esc(criterio)}”</span></div>
+      <div class="mini">${items.map(({ it, segs }, k) => `
+        <div class="mini-fila">
+          <div class="fila-cab"><span class="fila-txt" style="font-size:15px${k === 0 ? ";color:var(--senal)" : ""}">${esc(it.texto)}</span></div>
+          <div class="pista" style="height:24px">${segs.filter(s => s.n).map(s =>
+            `<div class="relleno seg" style="width:${s.pct}%;background:${s.color}"
+              >${s.pct >= 10 ? Math.round(s.pct) + "%" : ""}</div>`).join("")}</div>
+        </div>`).join("")}</div></div>`;
+  }
+
+  // texto abierto
+  const pal = contarPalabras(f.map(r => r.valor)).slice(0, 10);
+  const muestra = f.slice(-6).reverse();
+  return `<div class="bloque">${cab}
+    ${pal.length ? `<p class="otras" style="margin-bottom:14px">Términos recurrentes: ${pal.map(([w, n]) =>
+      `<b>${esc(w)}</b> (${n})`).join(" · ")}</p>` : ""}
+    <div class="mensajes">${muestra.map(r =>
+      `<div class="tarjeta">${esc(r.valor)}</div>`).join("")}</div>
+    ${f.length > 6 ? `<p class="otras" style="margin-top:12px">Se muestran 6 de ${f.length}. El resto está en el CSV.</p>` : ""}</div>`;
+}
+
+function pintarResumen() {
+  if (!estado) {
+    app.innerHTML = '<div class="centrado"><span class="pulso" style="font-family:var(--mono);color:var(--tenue)">cargando…</span></div>';
+    return;
+  }
+  const personas = new Set(filas.map(r => r.participante)).size;
+  const fecha = new Date().toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" });
+
+  app.innerHTML = `<div class="res">
+    <div class="res-cab">
+      <div>
+        <div class="etiqueta">Síntesis de la consulta · sesión ${esc(estado.codigo)}</div>
+        <h1>El nuevo escenario para la agricultura y la ganadería</h1>
+      </div>
+      <div class="res-meta">
+        <div><b>${personas}</b><span class="etiqueta">participantes</span></div>
+        <div><b>${filas.length}</b><span class="etiqueta">respuestas</span></div>
+      </div>
+    </div>
+    ${PREGUNTAS.map((q, i) => bloqueResumen(q, i)).join("")}
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;
+      flex-wrap:wrap;padding-top:22px">
+      <span class="etiqueta">${esc(fecha)} · Gobierno de La Pampa</span>
+      <button class="btn btn-f no-print" id="imprimir">Imprimir o guardar en PDF</button>
+    </div></div>`;
+
+  const b = $("#imprimir");
+  if (b) b.onclick = () => window.print();
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   8. Ciclos y arranque
+   ═══════════════════════════════════════════════════════════════ */
+
+async function cicloResumen() {
+  estado = await leerEstado();
+  const tick = async () => {
+    if (!estado) { estado = await leerEstado(); if (!estado) return; }
+    const nuevas = await traerNuevas(estado.codigo, ultimoId);
+    if (nuevas.length) {
+      ultimoId = nuevas[nuevas.length - 1].id;
+      filas = filas.concat(nuevas);
+    }
+    pintarResumen();
+  };
+  pintarResumen();
+  await tick();
+  setInterval(tick, 8000);
+}
 
 async function cicloPresentador() {
   document.addEventListener("keydown", e => {
@@ -696,7 +871,9 @@ async function cicloParticipante() {
   setInterval(tick, 4000);
 }
 
-if (location.hash.replace("#", "").startsWith("presenta")) pedirClave();
+const ruta = location.hash.replace("#", "");
+if (ruta.startsWith("presenta")) pedirClave();
+else if (ruta.startsWith("resumen")) cicloResumen();
 else cicloParticipante();
 </script>
 </body>
