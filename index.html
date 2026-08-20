@@ -75,7 +75,7 @@ textarea,input{font-family:inherit}
 .escena-cuerpo{flex:1;padding:30px 40px 16px;display:flex;flex-direction:column;min-height:0}
 .titulo-grande{font-family:var(--display);font-weight:800;letter-spacing:-.025em;
   font-size:clamp(26px,3.6vw,52px);line-height:1.05;margin:14px 0 26px;max-width:26ch}
-.resultados{flex:1;min-height:0;overflow:auto}
+.resultados{flex:1;min-height:0;overflow:auto;position:relative}
 .fila-barra{margin-bottom:13px}
 .fila-cab{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:5px}
 .fila-txt{font-size:clamp(14px,1.35vw,20px);line-height:1.3}
@@ -86,15 +86,16 @@ textarea,input{font-family:inherit}
 .tira{display:flex;flex-wrap:wrap;gap:4px;align-items:center;max-height:56px;overflow:hidden}
 .cuadro{width:11px;height:11px;border-radius:2px;background:var(--senal);animation:pop .3s cubic-bezier(.2,.9,.3,1.4) both}
 @keyframes pop{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+.nube-lienzo{position:absolute;inset:0;overflow:hidden;min-height:220px}
+.nube-lienzo span{position:absolute;white-space:nowrap;font-family:var(--display);
+  line-height:1;letter-spacing:-.02em;animation:sube .35s ease both}
+.nube-lienzo .cnt{font-family:var(--mono);font-weight:400;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--tenue);font-size:12px}
+.nube-flujo{position:absolute;inset:0;display:flex;flex-wrap:wrap;gap:6px 18px;
+  align-items:center;align-content:center;justify-content:center;overflow:auto}
+.nube-flujo span{font-family:var(--display);line-height:1.1;letter-spacing:-.02em}
 .nube{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;justify-content:center}
-.nube span{font-family:var(--display);line-height:1.1;animation:sube .35s ease both}
-.nube-centro{height:100%;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:6px 0}
-.nube-lider{text-align:center;padding:6px 0}
-.lideres{display:flex;flex-wrap:wrap;gap:6px 34px;justify-content:center;align-items:baseline}
-.lideres span{display:block;font-family:var(--display);font-weight:800;letter-spacing:-.03em;
-  line-height:1;color:var(--senal);animation:sube .4s ease both}
-.nube-cnt{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;
-  color:var(--tenue);margin-top:8px}
+.nube span{font-family:var(--display);line-height:1.1}
 .seg{display:grid;place-items:center;font-family:var(--mono);font-size:12.5px;font-weight:600;
   color:#121B2C;overflow:hidden;white-space:nowrap}
 .tapado{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -175,7 +176,6 @@ textarea,input{font-family:inherit}
 
 const SUPABASE_URL = "https://tofbrbtyokqczjjrdzoo.supabase.co";
 const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRvZmJyYnR5b2txY3pqanJkem9vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcwNTMzNDMsImV4cCI6MjEwMjYyOTM0M30.GCzE8q7EV4Rz9TjmaB5zs8DpRObVRsWEnr4PK2zdfiU";
-
 // La clave del presentador NO va acá: se tipea al entrar a #presenta
 // y tiene que coincidir con la que pusiste en supabase.sql
 
@@ -500,7 +500,7 @@ async function mandar(q, partes) {
    6. Vista del presentador
    ═══════════════════════════════════════════════════════════════ */
 
-let clave = "", filas = [], ultimoId = 0, consolaAbierta = true, mostrar = true;
+let clave = "", filas = [], ultimoId = 0, consolaAbierta = true, mostrar = true, nubeDatos = null;
 
 function agregados(qid) {
   const q = preguntaPorId(qid);
@@ -550,42 +550,141 @@ function pintarResultados(q) {
 
   if (q.tipo === "nube") {
     const pal = contarPalabras(f.map(r => r.valor));
-    if (!pal.length) return "";
-    const tope = pal[0][1];
-
-    // todas las que empatan en el primer puesto van al centro, del mismo tamaño
-    const lideres = pal.filter(([, n]) => n === tope);
-    const resto = pal.slice(lideres.length);
-
-    const arriba = [], abajo = [];
-    resto.forEach((p, i) => (i % 2 ? abajo : arriba).push(p));
-    arriba.reverse();
-
-    const vw = lideres.length === 1 ? 8.5 : lideres.length === 2 ? 6 : lideres.length === 3 ? 4.6 : 3.6;
-    const px = lideres.length === 1 ? [46, 124] : lideres.length === 2 ? [36, 88] : [28, 66];
-
-    const chico = ([w, n]) => {
-      const k = Math.sqrt(n / tope);
-      return `<span style="font-size:${Math.round(15 + k * 34)}px;font-weight:${k > .7 ? 800 : 500};
-        color:${k > .6 ? "var(--tinta)" : "var(--aire)"};opacity:${(.45 + k * .55).toFixed(2)}"
-        title="${n}">${esc(w)}</span>`;
-    };
-
-    return `<div class="nube-centro">
-      <div class="nube">${arriba.map(chico).join("")}</div>
-      <div class="nube-lider">
-        <div class="lideres">${lideres.map(([w]) =>
-          `<span style="font-size:clamp(${px[0]}px,${vw}vw,${px[1]}px)">${esc(w)}</span>`).join("")}</div>
-        <div class="nube-cnt">${tope} ${tope === 1 ? "mención" : "menciones"}${lideres.length > 1 ? " · empate" : ""}</div>
-      </div>
-      <div class="nube">${abajo.map(chico).join("")}</div>
-    </div>`;
+    if (!pal.length) { nubeDatos = null; return ""; }
+    // el dibujado real ocurre en disponerNube(), que necesita el ancho ya renderizado
+    nubeDatos = { pal, tope: pal[0][1] };
+    return '<div class="nube-lienzo" id="lienzo"></div>';
   }
 
   const lista = f.slice().reverse().slice(0, 60);
   return '<div class="tarjetas">' + lista.map((r, i) =>
     `<div class="tarjeta ${i === 0 ? "nueva" : ""}">${esc(r.valor)}</div>`).join("") + "</div>";
 }
+
+/* ── Nube: colocación en espiral con detección de choques ──────── */
+
+// rampa de color: cálido = muy mencionado, frío = poco mencionado
+function tonoNube(k, lider) {
+  if (lider)     return "#FFC53D";  // amarillo señal
+  if (k >= .72)  return "#FF8F3C";  // naranja
+  if (k >= .50)  return "#FFD9A0";  // arena
+  if (k >= .32)  return "#F3F0E7";  // blanco cálido
+  if (k >= .18)  return "#93AEFF";  // azul aire
+  return "#5D74B4";                 // azul apagado
+}
+
+// Si la medición falla, se dibuja en flujo normal: peor repartido, pero nunca vacío.
+function nubeEnFlujo(cont) {
+  const { pal, tope } = nubeDatos;
+  cont.innerHTML = "";
+  cont.className = "nube-flujo";
+  pal.forEach(([w, n], i) => {
+    const k = n / tope, lider = n === tope;
+    const el = document.createElement("span");
+    el.textContent = w;
+    el.style.fontSize = (lider ? 54 : Math.round(15 + Math.pow(k, .62) * 40)) + "px";
+    el.style.fontWeight = k >= .5 ? 800 : k >= .28 ? 600 : 500;
+    el.style.color = tonoNube(k, lider);
+    cont.appendChild(el);
+  });
+}
+
+let disponerNube = function (intento) {
+  const cont = document.getElementById("lienzo");
+  if (!cont || !nubeDatos) return;
+  const W = cont.clientWidth, H = cont.clientHeight;
+  if (W < 80 || H < 80) {
+    const n = (intento || 0) + 1;
+    if (n > 30) nubeEnFlujo(cont);            // ~0,5 s reintentando y se rinde
+    else requestAnimationFrame(() => disponerNube(n));
+    return;
+  }
+
+  const { pal, tope } = nubeDatos;
+  const lideres = pal.filter(([, n]) => n === tope);
+  const resto = pal.slice(lideres.length);
+
+  const ctx = (disponerNube.cvs || (disponerNube.cvs = document.createElement("canvas"))).getContext("2d");
+  const cajas = [];
+  cont.innerHTML = "";
+
+  const libre = (x, y, w, h) => x >= 0 && y >= 0 && x + w <= W && y + h <= H &&
+    !cajas.some(r => x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y);
+
+  // espiral achatada: se expande más a lo ancho que a lo alto, así llena los costados
+  const ubicar = (w, h) => {
+    const cx = W / 2, cy = H / 2;
+    for (let t = 0; t < 5000; t++) {
+      const a = t * 0.30, r = t * 0.42;
+      const x = cx + r * Math.cos(a) * 2.1 - w / 2;
+      const y = cy + r * Math.sin(a) * 0.78 - h / 2;
+      if (libre(x, y, w, h)) return { x, y };
+    }
+    return null;
+  };
+
+  const poner = (texto, size, peso, color, clase) => {
+    ctx.font = peso + ' ' + size + 'px "Bricolage Grotesque", Arial, sans-serif';
+    const w = ctx.measureText(texto).width + 20, h = size * 1.14 + 10;
+    const p = ubicar(w, h);
+    if (!p) return null;
+    cajas.push({ x: p.x, y: p.y, w, h });
+    const el = document.createElement("span");
+    el.textContent = texto;
+    if (clase) el.className = clase;
+    el.style.left = Math.round(p.x + 10) + "px";
+    el.style.top = Math.round(p.y + 5) + "px";
+    el.style.fontSize = size + "px";
+    el.style.fontWeight = peso;
+    el.style.color = color;
+    cont.appendChild(el);
+    return { x: p.x, y: p.y, w, h };
+  };
+
+  // 1) la/s líder/es al centro, con el cuerpo ajustado al ancho disponible
+  const largo = Math.max(...lideres.map(([w]) => w.length));
+  const techo = lideres.length === 1 ? 132 : lideres.length === 2 ? 92 : 68;
+  const cuerpo = Math.round(Math.max(32, Math.min(techo,
+    (W - 60) / Math.min(lideres.length, 2) / (largo * 0.56), H * 0.42)));
+
+  let caja = null;
+  lideres.forEach(([w]) => {
+    const c = poner(w, cuerpo, 800, tonoNube(1, true));
+    if (c && (!caja || c.y + c.h > caja.y + caja.h)) caja = c;
+  });
+
+  // 2) el conteo, justo debajo
+  if (caja) {
+    const et = document.createElement("span");
+    et.className = "cnt";
+    et.textContent = tope + (tope === 1 ? " mención" : " menciones") +
+      (lideres.length > 1 ? " · empate" : "");
+    et.style.left = Math.round(caja.x + 10) + "px";
+    et.style.top = Math.round(caja.y + caja.h - 2) + "px";
+    et.style.width = Math.round(caja.w - 20) + "px";
+    et.style.textAlign = "center";
+    cont.appendChild(et);
+    cajas.push({ x: caja.x, y: caja.y + caja.h - 4, w: caja.w, h: 22 });
+  }
+
+  // 3) el resto, de más a menos mencionada
+  resto.forEach(([w, n]) => {
+    const k = n / tope;
+    const size = Math.round(15 + Math.pow(k, .62) * 42);
+    const peso = k >= .5 ? 800 : k >= .28 ? 600 : 500;
+    poner(w, size, peso, tonoNube(k, false));
+  });
+};
+
+const disponerNubeCrudo = disponerNube;
+disponerNube = function (intento) {
+  try { disponerNubeCrudo(intento); }
+  catch (e) {
+    console.error("nube:", e);
+    const cont = document.getElementById("lienzo");
+    if (cont && nubeDatos) nubeEnFlujo(cont);
+  }
+};
 
 function pintarPresentador() {
   if (!estado) {
@@ -657,6 +756,7 @@ function pintarPresentador() {
   $("#verRes").onclick = () => { mostrar = !mostrar; pintarPresentador(); };
   $("#csv").onclick = descargarCSV;
   $("#resumen").onclick = () => window.open(location.pathname + "#resumen", "_blank");
+  disponerNube();
   $("#nueva").onclick = async () => {
     if (!confirm("Se inicia una sesión nueva y la pantalla queda en blanco.\n\n¿Ya descargaste el CSV de esta sesión?")) return;
     const cod = "S" + new Date().toISOString().slice(2, 16).replace(/[-:T]/g, "");
@@ -842,6 +942,12 @@ async function cicloResumen() {
 }
 
 async function cicloPresentador() {
+  let temporizador;
+  addEventListener("resize", () => {
+    clearTimeout(temporizador);
+    temporizador = setTimeout(pintarPresentador, 180);
+  });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => disponerNube());
   document.addEventListener("keydown", e => {
     if (e.key === "o" || e.key === "O") { mostrar = !mostrar; pintarPresentador(); }
   });
